@@ -2,6 +2,7 @@ import { Stack } from "expo-router";
 import { useFonts, Poppins_300Light, Poppins_400Regular, Poppins_500Medium, Poppins_600SemiBold, Poppins_700Bold, Poppins_800ExtraBold } from '@expo-google-fonts/poppins';
 import { useEffect } from 'react';
 import * as SplashScreen from 'expo-splash-screen';
+import { ThemeProvider } from '../src/contexts/ThemeContext';
 
 // Garder le splash screen visible pendant le chargement des fonts
 SplashScreen.preventAutoHideAsync();
@@ -28,13 +29,15 @@ export default function RootLayout() {
   }
 
   return (
-    <Stack>
-      <Stack.Screen 
-        name="index" 
-        options={{ 
-          headerShown: false // Masquer complètement la barre de navigation
-        }} 
-      />
-    </Stack>
+    <ThemeProvider>
+      <Stack>
+        <Stack.Screen 
+          name="index" 
+          options={{ 
+            headerShown: false // Masquer complètement la barre de navigation
+          }} 
+        />
+      </Stack>
+    </ThemeProvider>
   );
 }

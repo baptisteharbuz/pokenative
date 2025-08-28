@@ -1,35 +1,27 @@
 import { StatusBar as ExpoStatusBar } from "expo-status-bar";
 import React, { useEffect, useRef, useState } from "react";
-import {
-    Alert,
-    Animated,
-    Dimensions,
-    FlatList,
-    Image,
-    PanResponder,
-    SafeAreaView,
-    ScrollView,
-    StyleSheet,
-    Text,
-    TouchableOpacity,
-    View,
-} from "react-native";
+import { Animated, FlatList, Image, SafeAreaView, ScrollView, Text, TouchableOpacity, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useTheme } from "../../contexts/ThemeContext";
 import { ImageController, PokemonImageData } from "../../controllers/ImageController";
 import { PokemonController } from "../../controllers/PokemonController";
 import { SoundController } from "../../controllers/SoundController";
 import { PokemonDetail, PokemonEvolution } from "../../models/Pokemon";
-import { COLORS, PRIMARY_RED } from "../../utils/colors";
-import { getTypeColor } from "../../utils/typeColors";
+import { styles } from "../../styles/ViewsStyle/PokemonDetailStyle";
+import {
+    animateTransition,
+    contentPaddingTop,
+    createPanResponder,
+    getDeviceBorderRadius,
+    pokemonImageSize,
+} from "../../utils/animation";
+import { loadPokemonWithStates } from "../../utils/loadingUtils";
+import { getTypeColor } from "../../utils/theme";
 import { formatStatName } from "../../utils/typeStats";
-import { TYPOGRAPHY } from "../../utils/typography";
 import { AnimatedStatBar } from "../components/AnimatedStatBar";
 import { EvolutionCard } from "../components/EvolutionCard";
 import { LoadingSpinner } from "../components/LoadingSpinner";
-import { ChevronLeftIcon } from "../icons/ChevronLeftIcon";
-import { ChevronRightIcon } from "../icons/ChevronRightIcon";
-import { PokeballIcon } from "../icons/PokeballIcon";
-
+import { ChevronLeftIcon, ChevronRightIcon, HeightIcon, PokeballIcon, WeightIcon } from "../icons/MainIcons";
 interface Props {
     pokemonId: number;
     onBack: () => void;
@@ -45,221 +37,91 @@ export const PokemonDetailScreen: React.FC<Props> = ({
     onNavigateToPrevious,
     onNavigateToNext,
 }) => {
+    const { colors } = useTheme();
     const [pokemon, setPokemon] = useState<PokemonDetail | null>(null);
-    const [nextPokemon, setNextPokemon] = useState<PokemonDetail | null>(null);
     const [evolutions, setEvolutions] = useState<PokemonEvolution[]>([]);
     const [loading, setLoading] = useState(true);
     const [statsAnimated, setStatsAnimated] = useState(false);
     const [flavorText, setFlavorText] = useState<string>("");
-    const [nextFlavorText, setNextFlavorText] = useState<string>("");
     const [imageData, setImageData] = useState<PokemonImageData | null>(null);
 
-    const screenWidth = Dimensions.get("window").width;
     const insets = useSafeAreaInsets();
-
-    // Calculer la taille du Pokémon en fonction de la largeur d'écran
-    const getPokemonImageSize = () => {
-        if (screenWidth >= 400) return 250;
-        if (screenWidth >= 350) return 220;
-        return 180;
-    };
-
-    const pokemonImageSize = getPokemonImageSize();
-
-    // Calculer le paddingTop de content en fonction de la taille de l'image
-    const getContentPaddingTop = () => {
-        const imageSizeRatio = pokemonImageSize / 200;
-        return Math.round(60 + 40 * imageSizeRatio);
-    };
-
-    const contentPaddingTop = getContentPaddingTop();
-
-    // Calculer le rayon de bordure basé sur les safe areas de l'appareil
-    const getDeviceBorderRadius = () => {
-        // iPhone 14 Pro/15 Pro (Dynamic Island) - insets.top >= 59
-        if (insets.top >= 59) return 55;
-        // iPhone XR/11/12/13/14 (Face ID standard) - insets.top >= 47
-        if (insets.top >= 47) return 47;
-        // iPhone X/XS/11 Pro (petites encoches) - insets.top >= 44
-        if (insets.top >= 44) return 39;
-        // Appareils sans encoche
-        return 20;
-    };
-
-    const deviceBorderRadius = getDeviceBorderRadius();
+    const deviceBorderRadius = getDeviceBorderRadius(insets.top);
     const translateX = useRef(new Animated.Value(0)).current;
-    const nextTranslateX = useRef(new Animated.Value(screenWidth)).current;
     const opacity = useRef(new Animated.Value(1)).current;
     const backgroundScale = useRef(new Animated.Value(1)).current;
-    const [isTransitioning, setIsTransitioning] = useState(false);
 
-    const panResponder = PanResponder.create({
-        onMoveShouldSetPanResponder: (evt, gestureState) => {
-            // Ne pas activer le panResponder si le toucher commence dans la zone du header (haut de l'écran)
-            const touchY = evt.nativeEvent.pageY;
-            const headerHeight = 250; // Zone approximative du header
-            if (touchY < headerHeight) {
-                return false;
-            }
-            
-            // Ne pas activer le panResponder si le toucher est dans la zone des évolutions
-            // À partir de la moitié inférieure de l'écran approximativement
-            const screenHeight = Dimensions.get("window").height;
-            if (evolutions.length > 1 && touchY > screenHeight * 0.7) {
-                return false;
-            }
-            
-            return Math.abs(gestureState.dx) > Math.abs(gestureState.dy) && Math.abs(gestureState.dx) > 20;
-        },
-        onPanResponderMove: (evt, gestureState) => {
-            translateX.setValue(gestureState.dx);
-            const opacityValue = 1 - Math.abs(gestureState.dx) / (screenWidth * 0.5);
-            opacity.setValue(Math.max(0.3, opacityValue));
-
-            const scaleValue = 1 + Math.abs(gestureState.dx) / (screenWidth * 3);
-            backgroundScale.setValue(Math.min(scaleValue, 1.1));
-        },
-        onPanResponderRelease: (evt, gestureState) => {
-            const swipeThreshold = screenWidth * 0.25;
-
-            if (gestureState.dx > swipeThreshold && onNavigateToPrevious) {
-                animateTransition("right", onNavigateToPrevious);
-            } else if (gestureState.dx < -swipeThreshold && onNavigateToNext) {
-                animateTransition("left", onNavigateToNext);
-            } else {
-                Animated.parallel([
-                    Animated.spring(translateX, {
-                        toValue: 0,
-                        useNativeDriver: true,
-                    }),
-                    Animated.spring(opacity, {
-                        toValue: 1,
-                        useNativeDriver: true,
-                    }),
-                    Animated.spring(backgroundScale, {
-                        toValue: 1,
-                        useNativeDriver: true,
-                    }),
-                ]).start();
-            }
-        },
-    });
-
-    const animateTransition = (direction: "left" | "right", callback: () => void) => {
-        const targetX = direction === "left" ? -screenWidth : screenWidth;
-
-        Animated.parallel([
-            Animated.timing(translateX, {
-                toValue: targetX,
-                duration: 300,
-                useNativeDriver: true,
-            }),
-            Animated.timing(opacity, {
-                toValue: 0,
-                duration: 300,
-                useNativeDriver: true,
-            }),
-        ]).start(() => {
-            translateX.setValue(direction === "left" ? screenWidth : -screenWidth);
-            opacity.setValue(0);
-
-            callback();
-
-            Animated.parallel([
-                Animated.timing(translateX, {
-                    toValue: 0,
-                    duration: 300,
-                    useNativeDriver: true,
-                }),
-                Animated.timing(opacity, {
-                    toValue: 1,
-                    duration: 300,
-                    useNativeDriver: true,
-                }),
-            ]).start();
-        });
+    const handleAnimateTransition = (direction: "left" | "right", callback: () => void) => {
+        animateTransition(translateX, opacity, direction, callback);
     };
 
+    const panResponder = createPanResponder(
+        translateX,
+        opacity,
+        backgroundScale,
+        handleAnimateTransition,
+        onNavigateToPrevious,
+        onNavigateToNext,
+        evolutions
+    );
+
     useEffect(() => {
-        loadPokemonDetail();
+        const loadData = async () => {
+            const result = await loadPokemonWithStates(pokemonId, {
+                onLoadingStart: () => setLoading(true),
+                onLoadingEnd: () => setLoading(false),
+                onStatsAnimationStart: () => setStatsAnimated(true),
+            });
+
+            if (result) {
+                setPokemon(result.pokemon);
+                setEvolutions(result.evolutions);
+                setFlavorText(result.flavorText);
+                setImageData(result.imageData);
+            }
+        };
+
+        loadData();
         translateX.setValue(0);
         opacity.setValue(1);
         setStatsAnimated(false);
         SoundController.initialize();
-    }, [pokemonId]);
-
-    const initializeImages = async (pokemonId: number, pokemonName: string) => {
-        try {
-            const imageData = await ImageController.initializePokemonImages(pokemonId, pokemonName);
-            setImageData(imageData);
-        } catch (error) {
-            console.error("Erreur lors de l'initialisation des images:", error);
-        }
-    };
-
-    const toggle3DMode = () => {
-        if (!imageData || !pokemon) return;
-        
-        console.log('Bouton 3D cliqué, mode actuel:', imageData.mode);
-        const newImageData = ImageController.switchImageMode(imageData, pokemon.id);
-        setImageData(newImageData);
-        console.log('Nouveau mode:', newImageData.mode);
-    };
+    }, [pokemonId, opacity, translateX]);
 
     const getCurrentImageSource = (): string => {
         if (!imageData || !pokemon) {
-            return pokemon ? pokemon.sprites.other["official-artwork"].front_default : '';
+            return pokemon ? pokemon.sprites.other["official-artwork"].front_default : "";
         }
         return imageData.currentUrl;
     };
 
-    const get3DButtonText = (): string => {
-        if (!imageData) return '3D';
+    const getImageButtonText = (): string => {
+        if (!imageData) return "3D";
         return ImageController.getButtonText(imageData.mode);
     };
 
-    const loadPokemonDetail = async () => {
-        try {
-            setLoading(true);
-            const pokemonDetail = await PokemonController.getPokemonById(pokemonId);
-            setPokemon(pokemonDetail);
-
-            const pokemonEvolutions = await PokemonController.getPokemonEvolutions(pokemonDetail.species.url);
-            setEvolutions(pokemonEvolutions);
-
-            try {
-                const description = await PokemonController.getPokemonFlavorText(pokemonDetail.species.url);
-                setFlavorText(description);
-            } catch (error) {
-                console.log("Erreur lors du chargement de la description:", error);
-                setFlavorText("");
-            }
-
-            setTimeout(() => {
-                setStatsAnimated(true);
-            }, 50);
-
-            // Initialiser les images (2D et 3D)
-            await initializeImages(pokemonDetail.id, pokemonDetail.name);
-        } catch (error) {
-            Alert.alert("Erreur", "Impossible de charger les détails du Pokémon");
-            console.error("Erreur:", error);
-        } finally {
-            setLoading(false);
-        }
-    };
-
     const handleEvolutionPress = (evolutionId: number) => {
-        // Naviguer vers l'évolution sélectionnée
         if (evolutionId !== pokemonId) {
             onNavigateToEvolution(evolutionId);
         }
     };
 
-    const handlePokemonImagePress = () => {
-        if (pokemon) {
-            SoundController.playPokemonCry(pokemon.id);
+    const handlePokemonImagePress = async () => {
+        try {
+            console.log(`🔊 Lecture du cri du Pokémon ${pokemon?.frenchName || pokemon?.name}`);
+            await SoundController.playPokemonCry(pokemonId);
+        } catch (error) {
+            console.error("Erreur lors de la lecture du cri:", error);
         }
+    };
+
+    const handleImageModeToggle = () => {
+        if (!imageData || !pokemon) return;
+
+        console.log("Changement de mode image, mode actuel:", imageData.mode);
+        const newImageData = ImageController.switchImageMode(imageData, pokemon.id);
+        setImageData(newImageData);
+        console.log("Nouveau mode image:", newImageData.mode);
     };
 
     if (loading) {
@@ -321,25 +183,16 @@ export const PokemonDetailScreen: React.FC<Props> = ({
                                         : PokemonController.formatPokemonName(pokemon.name)}
                                 </Text>
 
-                                <Text style={styles.pokemonId}>
-                                    {PokemonController.formatPokemonId(pokemon.id)}
-                                </Text>
+                                <Text style={styles.pokemonId}>{PokemonController.formatPokemonId(pokemon.id)}</Text>
                             </View>
 
                             {/* Bouton 3D */}
-                            <TouchableOpacity 
-                                style={styles.threeDButton} 
-                                onPress={toggle3DMode}
-                                activeOpacity={0.7}
-                            >
-                                <Text style={styles.threeDButtonText}>
-                                    {get3DButtonText()}
-                                </Text>
+                            <TouchableOpacity style={styles.threeDButton} onPress={handleImageModeToggle} activeOpacity={0.7}>
+                                <Text style={styles.threeDButtonText}>{getImageButtonText()}</Text>
                             </TouchableOpacity>
 
-
                             <View style={styles.pokeballBackground}>
-                                <PokeballIcon size={200} color={COLORS.WHITE} />
+                                <PokeballIcon size={200} color={colors.logoBackground} />
                             </View>
                         </Animated.View>
 
@@ -366,20 +219,14 @@ export const PokemonDetailScreen: React.FC<Props> = ({
 
                             {/* Flèches de navigation repositionnées */}
                             {onNavigateToPrevious && (
-                                <TouchableOpacity
-                                    style={[styles.navArrow, styles.navArrowLeft]}
-                                    onPress={onNavigateToPrevious}
-                                >
-                                    <ChevronLeftIcon size={24} color={COLORS.WHITE} />
+                                <TouchableOpacity style={[styles.navArrow, styles.navArrowLeft]} onPress={onNavigateToPrevious}>
+                                    <ChevronLeftIcon size={24} color={colors.white} />
                                 </TouchableOpacity>
                             )}
 
                             {onNavigateToNext && (
-                                <TouchableOpacity
-                                    style={[styles.navArrow, styles.navArrowRight]}
-                                    onPress={onNavigateToNext}
-                                >
-                                    <ChevronRightIcon size={24} color={COLORS.WHITE} />
+                                <TouchableOpacity style={[styles.navArrow, styles.navArrowRight]} onPress={onNavigateToNext}>
+                                    <ChevronRightIcon size={24} color={colors.white} />
                                 </TouchableOpacity>
                             )}
 
@@ -388,6 +235,7 @@ export const PokemonDetailScreen: React.FC<Props> = ({
                                 style={[
                                     styles.content,
                                     {
+                                        backgroundColor: colors.surface,
                                         paddingBottom: Math.max(insets.bottom, 20),
                                         paddingTop: contentPaddingTop,
                                         borderRadius: deviceBorderRadius,
@@ -403,7 +251,7 @@ export const PokemonDetailScreen: React.FC<Props> = ({
                                                 styles.typeTag,
                                                 {
                                                     backgroundColor: getTypeColor(type.type.name),
-                                                    borderRadius: deviceBorderRadius * 0.4, // Plus petit rayon pour les tags
+                                                    borderRadius: deviceBorderRadius * 0.4,
                                                 },
                                             ]}
                                         >
@@ -418,61 +266,53 @@ export const PokemonDetailScreen: React.FC<Props> = ({
 
                                 {/* Section About */}
                                 <View style={styles.section}>
-                                    <Text style={[styles.sectionTitle, { color: backgroundColor }]}>
-                                        À propos
-                                    </Text>
+                                    <Text style={[styles.sectionTitle, { color: backgroundColor }]}>À propos</Text>
 
                                     {/* Informations en ligne */}
                                     <View style={styles.aboutInfoRow}>
                                         <View style={styles.aboutInfoItem}>
-                                            {/* <Image
-                                                    source={require("../../../assets/images/weight.svg")}
-                                                    style={styles.aboutIcons}
-                                                /> */}
-                                            <Text style={styles.aboutInfoValue}>
-                                                {(pokemon.weight / 10).toFixed(1)} kg
-                                            </Text>
-                                            <Text style={styles.aboutInfoLabel}>poids</Text>
+                                            <View style={styles.aboutInfoValueRow}>
+                                                <WeightIcon size={16} color={colors.textSecondary} />
+                                                <Text style={[styles.aboutInfoValue, { color: colors.text, marginLeft: 6 }]}>
+                                                    {(pokemon.weight / 10).toFixed(1)} kg
+                                                </Text>
+                                            </View>
+                                            <Text style={[styles.aboutInfoLabel, { color: colors.textSecondary }]}>poids</Text>
                                         </View>
 
-                                        <View style={styles.aboutDivider} />
+                                        <View style={[styles.aboutDivider, { backgroundColor: colors.grayLight }]} />
 
                                         <View style={styles.aboutInfoItem}>
-                                            {/* <View style={styles.aboutInfoIcon}>
-                                                    <MaterialIcons name="height" size={24} color="#666" />
-                                                </View> */}
-                                            <Text style={styles.aboutInfoValue}>
-                                                {(pokemon.height / 10).toFixed(1)} m
-                                            </Text>
-                                            <Text style={styles.aboutInfoLabel}>taille</Text>
+                                            <View style={styles.aboutInfoValueRow}>
+                                                <HeightIcon size={16} color={colors.textSecondary} />
+                                                <Text style={[styles.aboutInfoValue, { color: colors.text, marginLeft: 6 }]}>
+                                                    {(pokemon.height / 10).toFixed(1)} m
+                                                </Text>
+                                            </View>
+                                            <Text style={[styles.aboutInfoLabel, { color: colors.textSecondary }]}>taille</Text>
                                         </View>
 
-                                        <View style={styles.aboutDivider} />
+                                        <View style={[styles.aboutDivider, { backgroundColor: colors.grayLight }]} />
 
                                         <View style={styles.aboutInfoItem}>
-                                            <Text style={styles.aboutInfoValue}>
+                                            <Text style={[styles.aboutInfoValue, { color: colors.text }]}>
                                                 {pokemon.frenchAbilities && pokemon.frenchAbilities[0]
                                                     ? pokemon.frenchAbilities[0]
                                                     : PokemonController.formatPokemonName(
-                                                          pokemon.abilities[0]?.ability.name.replace(
-                                                              "-",
-                                                              " "
-                                                          ) || ""
+                                                          pokemon.abilities[0]?.ability.name.replace("-", " ") || ""
                                                       )}
                                             </Text>
-                                            <Text style={styles.aboutInfoLabel}>attaque</Text>
+                                            <Text style={[styles.aboutInfoLabel, { color: colors.textSecondary }]}>attaque</Text>
                                         </View>
                                     </View>
 
                                     {/* Description */}
-                                    {flavorText && <Text style={styles.flavorText}>{flavorText}</Text>}
+                                    {flavorText && <Text style={[styles.flavorText, { color: colors.text }]}>{flavorText}</Text>}
                                 </View>
 
                                 {/* Section Base Stats */}
                                 <View style={styles.section}>
-                                    <Text style={[styles.sectionTitle, { color: backgroundColor }]}>
-                                        Base Stats
-                                    </Text>
+                                    <Text style={[styles.sectionTitle, { color: backgroundColor }]}>Base Stats</Text>
                                     {pokemon.stats.map((stat, index) => (
                                         <AnimatedStatBar
                                             key={index}
@@ -488,30 +328,21 @@ export const PokemonDetailScreen: React.FC<Props> = ({
                                 {/* Évolutions */}
                                 {evolutions.length > 1 && (
                                     <View style={styles.section}>
-                                        <Text style={[styles.sectionTitle, { color: backgroundColor }]}>
-                                            Évolutions
-                                        </Text>
+                                        <Text style={[styles.sectionTitle, { color: backgroundColor }]}>Évolutions</Text>
                                         <FlatList
                                             data={evolutions}
                                             keyExtractor={(item) => item.id.toString()}
                                             renderItem={({ item }) => (
-                                                <EvolutionCard
-                                                    evolution={item}
-                                                    onPress={handleEvolutionPress}
-                                                />
+                                                <EvolutionCard evolution={item} onPress={handleEvolutionPress} />
                                             )}
                                             ItemSeparatorComponent={() => {
-                                                // Pas de flèche pour Évoli (ID 133) car ses évolutions sont par pierres
-                                                const isEevee = evolutions.some(evo => evo.id === 133);
+                                                const isEevee = evolutions.some((evo) => evo.id === 133);
                                                 if (isEevee) {
                                                     return null;
                                                 }
                                                 return (
                                                     <View style={styles.evolutionArrow}>
-                                                        <ChevronRightIcon 
-                                                            size={20} 
-                                                            color={backgroundColor} 
-                                                        />
+                                                        <ChevronRightIcon size={20} color={backgroundColor} />
                                                     </View>
                                                 );
                                             }}
@@ -530,192 +361,7 @@ export const PokemonDetailScreen: React.FC<Props> = ({
                         </View>
                     </ScrollView>
                 </Animated.View>
-                
             </View>
         </>
     );
 };
-
-const styles = StyleSheet.create({
-    container: {
-        flex: 1,
-    },
-    animatedContainer: {
-        flex: 1,
-    },
-    header: {
-        paddingBottom: 20,
-        paddingHorizontal: 30,
-        position: "relative",
-    },
-    headerTop: {
-        flexDirection: "row",
-        justifyContent: "space-between",
-        alignItems: "center",
-    },
-    backButton: {
-        padding: 5,
-    },
-    backButtonText: {
-        color: COLORS.WHITE,
-        fontSize: 24,
-    },
-    pokemonName: {
-        ...TYPOGRAPHY.styles.pokemonName,
-        color: COLORS.WHITE,
-        flex: 1,
-        marginLeft: 5,
-    },
-    pokemonId: {
-        ...TYPOGRAPHY.styles.pokemonId,
-        color: COLORS.WHITE,
-    },
-    navArrow: {
-        position: "absolute",
-        top: -50,
-        width: 40,
-        height: 40,
-        justifyContent: "center",
-        alignItems: "center",
-        zIndex: 10,
-    },
-    navArrowLeft: {
-        left: 20,
-    },
-    navArrowRight: {
-        right: 20,
-    },
-    navArrowText: {
-        color: COLORS.WHITE,
-        fontSize: 24,
-        fontWeight: "bold",
-    },
-    pokeballBackground: {
-        position: "absolute",
-        color: COLORS.WHITE,
-        top: 20,
-        right: 20,
-        opacity: 0.1,
-        zIndex: 0,
-    },
-    pokeballIcon: {
-        // width: 200,
-        // height: 200,
-        opacity: 0.5,
-    },
-    mainContentWrapper: {
-        position: "relative",
-        marginTop: 80,
-    },
-    pokemonImageContainer: {
-        position: "absolute",
-        top: -120,
-        left: 0,
-        right: 0,
-        alignItems: "center",
-        zIndex: 10,
-        elevation: 10,
-    },
-    pokemonImage: {
-        width: 180,
-        height: 180,
-    },
-    content: {
-        backgroundColor: COLORS.WHITE,
-        borderRadius: 30,
-        padding: 20,
-        paddingTop: 100,
-        // minHeight: 500,
-        flex: 1,
-        margin: 5,
-    },
-    typesContainer: {
-        flexDirection: "row",
-        justifyContent: "center",
-        marginBottom: 20,
-    },
-    typeTag: {
-        paddingHorizontal: 16,
-        paddingVertical: 8,
-        borderRadius: 20,
-        marginHorizontal: 5,
-    },
-    typeText: {
-        color: COLORS.WHITE,
-        fontWeight: "bold",
-        fontSize: 14,
-    },
-    section: {
-        marginBottom: 30,
-    },
-    sectionTitle: {
-        ...TYPOGRAPHY.styles.sectionTitle,
-        marginBottom: 20,
-        textAlign: "center",
-    },
-    aboutInfoRow: {
-        flexDirection: "row",
-        alignItems: "center",
-        justifyContent: "space-around",
-        marginBottom: 20,
-    },
-    aboutInfoItem: {
-        flex: 1,
-        alignItems: "center",
-    },
-    aboutInfoIcon: {
-        marginBottom: 8,
-        justifyContent: "center",
-        alignItems: "center",
-    },
-    aboutInfoValue: {
-        // fontSize: 16,
-        // fontWeight: "bold",
-        // color: "#333",
-        marginBottom: 4,
-    },
-    aboutInfoLabel: {
-        fontSize: 12,
-        color: "#666",
-    },
-    aboutDivider: {
-        width: 1,
-        height: 40,
-        backgroundColor: "#e0e0e0",
-    },
-    flavorText: {
-        ...TYPOGRAPHY.styles.bodySmall,
-        color: "#333",
-        textAlign: "center",
-    },
-    errorText: {
-        fontSize: 18,
-        color: PRIMARY_RED,
-        textAlign: "center",
-        marginTop: 50,
-    },
-    evolutionsContainer: {
-        alignItems: "center",
-        paddingHorizontal: 10,
-    },
-    evolutionArrow: {
-        alignSelf: "center",
-        marginHorizontal: 8,
-    },
-    threeDButton: {
-        backgroundColor: "rgba(255, 255, 255, 0.2)",
-        borderRadius: 20,
-        paddingVertical: 8,
-        paddingHorizontal: 16,
-        alignSelf: "center",
-        marginBottom: 30,
-        borderWidth: 1,
-        borderColor: "rgba(255, 255, 255, 0.3)",
-        zIndex: 1000,
-    },
-    threeDButtonText: {
-        ...TYPOGRAPHY.styles.button,
-        color: COLORS.WHITE,
-        textAlign: "center",
-    },
-});

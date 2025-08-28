@@ -6,6 +6,16 @@ export interface Pokemon {
     evolutions?: PokemonEvolution[];
 }
 
+export interface PokemonListResponse {
+    count: number;
+    next: string | null;
+    previous: string | null;
+    results: {
+        name: string;
+        url: string;
+    }[];
+}
+
 export interface PokemonEvolution {
     id: number;
     name: string;
@@ -24,7 +34,6 @@ export interface PokemonDetail {
     species: {
         url: string;
     };
-    // Données en français (ajoutées par nos controllers)
     frenchName?: string;
     frenchTypes?: string[];
     frenchAbilities?: string[];

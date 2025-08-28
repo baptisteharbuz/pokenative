@@ -25,7 +25,7 @@ export class SoundController {
             await this.cleanup();
 
             const cryUrl = SoundService.getPokemonCryUrl(pokemonId);
-            
+
             const playbackOptions: AudioPlaybackOptions = {
                 shouldPlay: true,
                 volume: 0.7,
@@ -33,7 +33,7 @@ export class SoundController {
             };
 
             this.currentSound = await SoundService.createSoundFromUrl(cryUrl, playbackOptions);
-            
+
             this.currentSound.setOnPlaybackStatusUpdate((status) => {
                 if (status.isLoaded && status.didJustFinish) {
                     this.cleanup();

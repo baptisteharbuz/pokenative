@@ -1,19 +1,19 @@
 import { Pokemon, PokemonDetail, PokemonEvolution } from '../models/Pokemon';
-import { PokemonApiService } from '../services/PokemonApiService';
 import { ImageApiService } from '../services/ImageApiService';
+import { PokemonApiService } from '../services/PokemonApiService';
 
 export class PokemonController {
     // Récupérer tous les Pokémon avec noms français
     static async getAllPokemon(limit: number = 20, offset: number = 0): Promise<Pokemon[]> {
         try {
             const data = await PokemonApiService.getPokemonList(limit, offset);
-            
+
             // Enrichir avec les noms français
             const pokemonWithFrenchNames = await Promise.all(
                 data.results.map(async (pokemon, index) => {
                     const pokemonId = offset + index + 1;
                     let frenchName = pokemon.name;
-                    
+
                     try {
                         const speciesData = await PokemonApiService.getPokemonSpecies(pokemonId);
                         const frenchNameObj = speciesData.names.find((name: any) => name.language.name === 'fr');
@@ -42,12 +42,12 @@ export class PokemonController {
     static async getPokemonById(id: number): Promise<PokemonDetail> {
         try {
             const pokemonDetail = await PokemonApiService.getPokemonDetail(id);
-            
+
             // Enrichir avec les traductions françaises
             try {
                 const speciesData = await PokemonApiService.getPokemonSpeciesByUrl(pokemonDetail.species.url);
                 const frenchName = speciesData.names.find((name: any) => name.language.name === 'fr');
-                
+
                 // Types français
                 const frenchTypes = await Promise.all(
                     pokemonDetail.types.map(async (type) => {
@@ -60,7 +60,7 @@ export class PokemonController {
                         }
                     })
                 );
-                
+
                 // Capacités françaises
                 const frenchAbilities = await Promise.all(
                     pokemonDetail.abilities.map(async (ability) => {
@@ -73,7 +73,7 @@ export class PokemonController {
                         }
                     })
                 );
-                
+
                 return {
                     ...pokemonDetail,
                     frenchName: frenchName ? frenchName.name : pokemonDetail.name,
@@ -94,10 +94,10 @@ export class PokemonController {
     static async getPokemonByGeneration(generationId: number): Promise<Pokemon[]> {
         try {
             const generationData = await PokemonApiService.getGeneration(generationId);
-            
+
             const pokemonPromises = generationData.pokemon_species.map(async (species: any) => {
                 const pokemonId = parseInt(species.url.split('/').filter(Boolean).pop());
-                
+
                 // Récupérer le nom français
                 let frenchName = species.name;
                 try {
@@ -107,7 +107,7 @@ export class PokemonController {
                 } catch (error) {
                     console.error(`Erreur nom français pour pokémon ${pokemonId}:`, error);
                 }
-                
+
                 return {
                     id: pokemonId,
                     name: frenchName,
@@ -115,7 +115,7 @@ export class PokemonController {
                     image: ImageApiService.get2DImageUrl(pokemonId)
                 };
             });
-            
+
             const pokemon = await Promise.all(pokemonPromises);
             return pokemon.sort((a, b) => a.id - b.id);
         } catch (error) {
@@ -140,7 +140,7 @@ export class PokemonController {
                     const pokemonData = await PokemonApiService.getPokemonDetail(searchTerm.toLowerCase());
                     const speciesData = await PokemonApiService.getPokemonSpeciesByUrl(pokemonData.species.url);
                     const frenchName = speciesData.names.find((name: any) => name.language.name === 'fr');
-                    
+
                     return [{
                         id: pokemonData.id,
                         name: frenchName ? frenchName.name : pokemonData.name,
@@ -164,13 +164,13 @@ export class PokemonController {
         try {
             const speciesData = await PokemonApiService.getPokemonSpeciesByUrl(speciesUrl);
             const evolutionData = await PokemonApiService.getEvolutionChain(speciesData.evolution_chain.url);
-            
+
             const evolutions: PokemonEvolution[] = [];
-            
+
             const parseEvolutionChain = async (chain: any) => {
                 if (chain.species) {
                     const pokemonId = parseInt(chain.species.url.split('/')[6]);
-                    
+
                     let frenchName = chain.species.name;
                     try {
                         const speciesData = await PokemonApiService.getPokemonSpeciesByUrl(chain.species.url);
@@ -179,7 +179,7 @@ export class PokemonController {
                     } catch (error) {
                         console.error('Erreur nom français évolution:', error);
                     }
-                    
+
                     evolutions.push({
                         id: pokemonId,
                         name: frenchName,
@@ -206,21 +206,21 @@ export class PokemonController {
     static async getPokemonFlavorText(speciesUrl: string): Promise<string> {
         try {
             const speciesData = await PokemonApiService.getPokemonSpeciesByUrl(speciesUrl);
-            
+
             // Chercher la description en français
             const frenchFlavorText = speciesData.flavor_text_entries.find(
                 (entry: any) => entry.language.name === 'fr'
             );
-            
+
             if (frenchFlavorText) {
                 return frenchFlavorText.flavor_text.replace(/\f/g, ' ').replace(/\n/g, ' ').replace(/  +/g, ' ').trim();
             }
-            
+
             // Si pas de français, prendre l'anglais
             const englishFlavorText = speciesData.flavor_text_entries.find(
                 (entry: any) => entry.language.name === 'en'
             );
-            
+
             return englishFlavorText ? englishFlavorText.flavor_text.replace(/\f/g, ' ').replace(/\n/g, ' ').replace(/  +/g, ' ').trim() : '';
         } catch (error) {
             console.error('Erreur lors de la récupération du flavor text:', error);

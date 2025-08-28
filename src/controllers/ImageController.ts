@@ -13,11 +13,11 @@ export class ImageController {
     // Initialiser les données d'image pour un Pokémon
     static async initializePokemonImages(pokemonId: number, pokemonName: string): Promise<PokemonImageData> {
         const defaultImageUrl = ImageApiService.get2DImageUrl(pokemonId);
-        
+
         try {
             // Essayer de récupérer les sprites 3D
             const sprites3D = await ImageApiService.get3DSprites(pokemonName);
-            
+
             return {
                 mode: '2d',
                 currentUrl: defaultImageUrl,

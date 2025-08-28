@@ -19,13 +19,13 @@ export class ImageApiService {
             if (!response.ok) {
                 throw new Error(`HTTP error! status: ${response.status}`);
             }
-            
+
             const data: TyradexPokemonResponse = await response.json();
-            
+
             if (!data?.sprites) {
                 throw new Error('Sprites 3D non disponibles pour ce Pokémon');
             }
-            
+
             return {
                 regular: data.sprites.regular,
                 shiny: data.sprites.shiny

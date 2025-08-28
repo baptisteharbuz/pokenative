@@ -1,5 +1,4 @@
-import { PokemonListResponse } from "../models/ApiResponse";
-import { PokemonDetail } from "../models/Pokemon";
+import { PokemonDetail, PokemonListResponse } from "../models/Pokemon";
 
 const BASE_URL = 'https://pokeapi.co/api/v2';
 

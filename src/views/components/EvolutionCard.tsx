@@ -1,47 +1,22 @@
-import React from 'react';
-import { Image, StyleSheet, Text, TouchableOpacity } from 'react-native';
-import { PokemonController } from '../../controllers/PokemonController';
-import { PokemonEvolution } from '../../models/Pokemon';
-import { COLORS } from "../../utils/colors";
-import { TYPOGRAPHY } from '../../utils/typography';
+import React from "react";
+import { Image, Text, TouchableOpacity } from "react-native";
+import { useTheme } from "../../contexts/ThemeContext";
+import { PokemonController } from "../../controllers/PokemonController";
+import { PokemonEvolution } from "../../models/Pokemon";
+import { styles } from "../../styles/ComponentsStyle/EvolutionCardStyle";
 
 interface Props {
-  evolution: PokemonEvolution;
-  onPress: (evolutionId: number) => void;
+    evolution: PokemonEvolution;
+    onPress: (evolutionId: number) => void;
 }
 
 export const EvolutionCard: React.FC<Props> = ({ evolution, onPress }) => {
-  return (
-    <TouchableOpacity 
-      style={styles.card} 
-      onPress={() => onPress(evolution.id)}
-    >
-      <Image 
-        source={{ uri: evolution.image }} 
-        style={styles.image} 
-      />
-      <Text style={styles.name}>
-        {PokemonController.formatPokemonName(evolution.name)}
-      </Text>
-    </TouchableOpacity>
-  );
-};
+    const { colors } = useTheme();
 
-const styles = StyleSheet.create({
-  card: {
-    alignItems: 'center',
-    backgroundColor: COLORS.WHITE,
-    borderRadius: 8,
-    padding: 8,
-  },
-  image: {
-    width: 70,
-    height: 70,
-    marginBottom: 4,
-  },
-  name: {
-    ...TYPOGRAPHY.styles.cardSubtitle,
-    color: '#333',
-    textAlign: 'center',
-  },
-});
+    return (
+        <TouchableOpacity style={[styles.card, { backgroundColor: colors.card }]} onPress={() => onPress(evolution.id)}>
+            <Image source={{ uri: evolution.image }} style={styles.image} />
+            <Text style={[styles.name, { color: colors.text }]}>{PokemonController.formatPokemonName(evolution.name)}</Text>
+        </TouchableOpacity>
+    );
+};
