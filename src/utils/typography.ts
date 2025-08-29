@@ -130,15 +130,3 @@ export const TYPOGRAPHY = {
     },
   }
 } as const;
-
-// Helper pour créer rapidement un style avec Poppins
-export const createTextStyle = (
-  fontSize: number,
-  fontWeight: TextStyle['fontWeight'] = '400',
-  additionalProps?: Partial<TextStyle>
-): TextStyle => ({
-  fontFamily: FONT_FAMILY,
-  fontSize,
-  fontWeight,
-  ...additionalProps,
-});

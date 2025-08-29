@@ -4,6 +4,7 @@ import { useTheme } from "../../contexts/ThemeContext";
 import { PokemonController } from "../../controllers/PokemonController";
 import { Pokemon } from "../../models/Pokemon";
 import { styles } from "../../styles/ComponentsStyle/PokemonCardStyle";
+import { getSafeImageUrl } from "../../utils/imageUtils";
 
 interface Props {
     pokemon: Pokemon;
@@ -17,9 +18,9 @@ export const PokemonCard: React.FC<Props> = ({ pokemon, onPress }) => {
         <TouchableOpacity style={[styles.card, { backgroundColor: colors.card }]} onPress={() => onPress(pokemon)}>
             <Text style={[styles.id, { color: colors.textSecondary }]}>{PokemonController.formatPokemonId(pokemon.id)}</Text>
 
-            <Image source={{ uri: pokemon.image }} style={styles.image} />
+            <Image source={{ uri: getSafeImageUrl(pokemon.image, pokemon.id) }} style={styles.image} />
 
-            <View style={[styles.graySection, { backgroundColor: colors.grayLight + "70" }]}>
+            <View style={[styles.graySection, { backgroundColor: colors.grayLight + "60" }]}>
                 <Text style={[styles.name, { color: colors.text }]}>{PokemonController.formatPokemonName(pokemon.name)}</Text>
             </View>
         </TouchableOpacity>

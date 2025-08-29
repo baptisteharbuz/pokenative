@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { StatusBar as ExpoStatusBar } from "expo-status-bar";
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { Alert, FlatList, Modal, SafeAreaView, ScrollView, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { useTheme } from "../../contexts/ThemeContext";
 import { PokemonController } from "../../controllers/PokemonController";
@@ -27,15 +27,7 @@ export const PokemonListScreen: React.FC = () => {
     const [selectedGeneration, setSelectedGeneration] = useState<number | null>(null);
     const [searching, setSearching] = useState(false);
 
-    useEffect(() => {
-        loadPokemon();
-    }, [selectedGeneration]);
-
-    useEffect(() => {
-        handleSearch();
-    }, [searchTerm, pokemonList, sortBy]);
-
-    const handleSearch = async () => {
+    const handleSearch = useCallback(async () => {
         if (searching) return;
 
         let filtered: Pokemon[];
@@ -63,7 +55,7 @@ export const PokemonListScreen: React.FC = () => {
         });
 
         setFilteredPokemon(sorted);
-    };
+    }, [searchTerm, pokemonList, sortBy, selectedGeneration, searching]);
 
     const loadPokemon = async (isLoadMore: boolean = false) => {
         try {
@@ -111,6 +103,14 @@ export const PokemonListScreen: React.FC = () => {
             setLoadingMore(false);
         }
     };
+
+    useEffect(() => {
+        loadPokemon();
+    }, [selectedGeneration]);
+
+    useEffect(() => {
+        handleSearch();
+    }, [handleSearch]);
 
     const handleGenerationChange = (generationId: number | null) => {
         setSelectedGeneration(generationId);

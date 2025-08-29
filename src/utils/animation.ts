@@ -3,6 +3,7 @@ import {
     Dimensions,
     PanResponder
 } from "react-native";
+import { useRef } from "react";
 
 const screenWidth = Dimensions.get("window").width;
 
@@ -101,7 +102,7 @@ export const createPanResponder = (
 
             return Math.abs(gestureState.dx) > Math.abs(gestureState.dy) && Math.abs(gestureState.dx) > 20;
         },
-        onPanResponderMove: (evt, gestureState) => {
+        onPanResponderMove: (_, gestureState) => {
             translateX.setValue(gestureState.dx);
             const opacityValue = 1 - Math.abs(gestureState.dx) / (screenWidth * 0.5);
             opacity.setValue(Math.max(0.3, opacityValue));
@@ -109,7 +110,7 @@ export const createPanResponder = (
             const scaleValue = 1 + Math.abs(gestureState.dx) / (screenWidth * 3);
             backgroundScale.setValue(Math.min(scaleValue, 1.1));
         },
-        onPanResponderRelease: (evt, gestureState) => {
+        onPanResponderRelease: (_, gestureState) => {
             const swipeThreshold = screenWidth * 0.25;
 
             if (gestureState.dx > swipeThreshold && onNavigateToPrevious) {
@@ -133,5 +134,59 @@ export const createPanResponder = (
                 ]).start();
             }
         },
+    });
+};
+
+// Hook custom pour les animations des barres de statistiques Pokemon
+export const useStatBarAnimations = () => {
+    const widthAnim = useRef(new Animated.Value(0)).current;
+    const opacityAnim = useRef(new Animated.Value(0)).current;
+
+    return { widthAnim, opacityAnim };
+};
+
+// Démarrer l'animation d'une barre de statistiques
+export const animateStatBar = (
+    widthAnim: Animated.Value,
+    opacityAnim: Animated.Value,
+    statValue: number,
+    index: number
+) => {
+    Animated.parallel([
+        Animated.timing(opacityAnim, {
+            toValue: 1,
+            duration: 300,
+            delay: index * 100,
+            useNativeDriver: true,
+        }),
+        Animated.timing(widthAnim, {
+            toValue: Math.min((statValue / 150) * 100, 100),
+            duration: 800,
+            delay: index * 100,
+            useNativeDriver: false,
+        }),
+    ]).start();
+};
+
+// Réinitialiser l'animation d'une barre de statistiques
+export const resetStatBarAnimation = (
+    widthAnim: Animated.Value,
+    opacityAnim: Animated.Value
+) => {
+    widthAnim.setValue(0);
+    opacityAnim.setValue(0);
+};
+
+// Calculer le pourcentage de largeur d'une stat (max 150 = 100%)
+export const calculateStatPercentage = (statValue: number): number => {
+    return Math.min((statValue / 150) * 100, 100);
+};
+
+// Créer l'interpolation de largeur pour une barre de stat
+export const createStatBarWidthInterpolation = (widthAnim: Animated.Value) => {
+    return widthAnim.interpolate({
+        inputRange: [0, 100],
+        outputRange: ["0%", "100%"],
+        extrapolate: "clamp",
     });
 };

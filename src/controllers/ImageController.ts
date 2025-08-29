@@ -38,7 +38,6 @@ export class ImageController {
     // Changer le mode d'image et retourner la nouvelle URL
     static switchImageMode(currentData: PokemonImageData, pokemonId: number): PokemonImageData {
         if (!currentData.has3DSprites) {
-            // Si pas de 3D disponible, rester en 2D
             return currentData;
         }
 
@@ -80,30 +79,24 @@ export class ImageController {
         }
     }
 
-    // Vérifier si un Pokémon peut avoir des images 3D (pas tous les Pokémon sont supportés)
-    static async canHave3DImages(pokemonName: string): Promise<boolean> {
-        return await ImageApiService.are3DSpritesAvailable(pokemonName);
+    // Obtenir l'URL d'image 2D officielle par ID
+    static get2DImageUrl(pokemonId: number): string {
+        return ImageApiService.get2DImageUrl(pokemonId);
     }
 
-    // Obtenir l'URL d'image basée sur le mode actuel
-    static getImageUrl(pokemonId: number, mode: ImageMode, sprites3D: Pokemon3DSprites | null): string {
-        switch (mode) {
-            case '3d-regular':
-                return sprites3D?.regular || ImageApiService.get2DImageUrl(pokemonId);
-            case '3d-shiny':
-                return sprites3D?.shiny || ImageApiService.get2DImageUrl(pokemonId);
-            case '2d':
-            default:
-                return ImageApiService.get2DImageUrl(pokemonId);
-        }
+    // Obtenir l'URL d'image 2D shiny par ID
+    // static get2DShinyImageUrl(pokemonId: number): string {
+    //     return ImageApiService.get2DShinyImageUrl(pokemonId);
+    // }
+
+    // Obtenir l'image d'une évolution avec fallback
+    static getEvolutionImage(evolution: any): string {
+        return evolution.image || this.get2DImageUrl(evolution.id);
     }
 
-    // Précharger les images 3D en arrière-plan
-    static async preload3DImages(pokemonName: string): Promise<Pokemon3DSprites | null> {
-        try {
-            return await ImageApiService.get3DSprites(pokemonName);
-        } catch {
-            return null;
-        }
+    // Obtenir une image sécurisée avec fallback
+    static getSafeImageUrl(primaryUrl: string, pokemonId: number): string {
+        return primaryUrl || this.get2DImageUrl(pokemonId);
     }
+
 }

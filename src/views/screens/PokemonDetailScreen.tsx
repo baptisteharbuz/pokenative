@@ -1,9 +1,9 @@
 import { StatusBar as ExpoStatusBar } from "expo-status-bar";
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Animated, FlatList, Image, SafeAreaView, ScrollView, Text, TouchableOpacity, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTheme } from "../../contexts/ThemeContext";
-import { ImageController, PokemonImageData } from "../../controllers/ImageController";
+import { PokemonImageData } from "../../controllers/ImageController";
 import { PokemonController } from "../../controllers/PokemonController";
 import { SoundController } from "../../controllers/SoundController";
 import { PokemonDetail, PokemonEvolution } from "../../models/Pokemon";
@@ -15,6 +15,7 @@ import {
     getDeviceBorderRadius,
     pokemonImageSize,
 } from "../../utils/animation";
+import { getImageDisplayData, handleImageModeToggle } from "../../utils/imageUtils";
 import { loadPokemonWithStates } from "../../utils/loadingUtils";
 import { getTypeColor } from "../../utils/theme";
 import { formatStatName } from "../../utils/typeStats";
@@ -51,6 +52,10 @@ export const PokemonDetailScreen: React.FC<Props> = ({
     const opacity = useRef(new Animated.Value(1)).current;
     const backgroundScale = useRef(new Animated.Value(1)).current;
 
+    const handleLoadingStart = useCallback(() => setLoading(true), []);
+    const handleLoadingEnd = useCallback(() => setLoading(false), []);
+    const handleStatsStart = useCallback(() => setStatsAnimated(true), []);
+
     const handleAnimateTransition = (direction: "left" | "right", callback: () => void) => {
         animateTransition(translateX, opacity, direction, callback);
     };
@@ -68,9 +73,9 @@ export const PokemonDetailScreen: React.FC<Props> = ({
     useEffect(() => {
         const loadData = async () => {
             const result = await loadPokemonWithStates(pokemonId, {
-                onLoadingStart: () => setLoading(true),
-                onLoadingEnd: () => setLoading(false),
-                onStatsAnimationStart: () => setStatsAnimated(true),
+                onLoadingStart: handleLoadingStart,
+                onLoadingEnd: handleLoadingEnd,
+                onStatsAnimationStart: handleStatsStart,
             });
 
             if (result) {
@@ -88,17 +93,7 @@ export const PokemonDetailScreen: React.FC<Props> = ({
         SoundController.initialize();
     }, [pokemonId, opacity, translateX]);
 
-    const getCurrentImageSource = (): string => {
-        if (!imageData || !pokemon) {
-            return pokemon ? pokemon.sprites.other["official-artwork"].front_default : "";
-        }
-        return imageData.currentUrl;
-    };
-
-    const getImageButtonText = (): string => {
-        if (!imageData) return "3D";
-        return ImageController.getButtonText(imageData.mode);
-    };
+    const imageDisplayData = getImageDisplayData(imageData, pokemon);
 
     const handleEvolutionPress = (evolutionId: number) => {
         if (evolutionId !== pokemonId) {
@@ -115,13 +110,13 @@ export const PokemonDetailScreen: React.FC<Props> = ({
         }
     };
 
-    const handleImageModeToggle = () => {
+    const handleImageToggle = () => {
         if (!imageData || !pokemon) return;
-
-        console.log("Changement de mode image, mode actuel:", imageData.mode);
-        const newImageData = ImageController.switchImageMode(imageData, pokemon.id);
-        setImageData(newImageData);
-        console.log("Nouveau mode image:", newImageData.mode);
+        
+        handleImageModeToggle(imageData, pokemon.id, {
+            onImageModeChange: (newImageData) => setImageData(newImageData),
+            onImageError: (error) => console.error('Erreur changement image:', error)
+        });
     };
 
     if (loading) {
@@ -187,8 +182,8 @@ export const PokemonDetailScreen: React.FC<Props> = ({
                             </View>
 
                             {/* Bouton 3D */}
-                            <TouchableOpacity style={styles.threeDButton} onPress={handleImageModeToggle} activeOpacity={0.7}>
-                                <Text style={styles.threeDButtonText}>{getImageButtonText()}</Text>
+                            <TouchableOpacity style={styles.threeDButton} onPress={handleImageToggle} activeOpacity={0.7}>
+                                <Text style={styles.threeDButtonText}>{imageDisplayData.buttonText}</Text>
                             </TouchableOpacity>
 
                             <View style={styles.pokeballBackground}>
@@ -205,7 +200,7 @@ export const PokemonDetailScreen: React.FC<Props> = ({
                             >
                                 <Image
                                     source={{
-                                        uri: getCurrentImageSource(),
+                                        uri: imageDisplayData.currentUrl,
                                     }}
                                     style={[
                                         styles.pokemonImage,

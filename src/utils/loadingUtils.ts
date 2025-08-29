@@ -51,16 +51,6 @@ export const initializeImageData = async (pokemonId: number, pokemonName: string
     }
 };
 
-// Charger les évolutions avec gestion d'erreur
-export const loadEvolutions = async (speciesUrl: string): Promise<PokemonEvolution[]> => {
-    try {
-        return await PokemonController.getPokemonEvolutions(speciesUrl);
-    } catch (error) {
-        console.error("Erreur lors du chargement des évolutions:", error);
-        return [];
-    }
-};
-
 // Gestionnaire d'états de loading avec callbacks
 export interface LoadingStateHandlers {
     onLoadingStart: () => void;

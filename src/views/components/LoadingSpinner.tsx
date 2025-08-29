@@ -32,11 +32,11 @@ export const LoadingSpinner: React.FC<Props> = ({ message = "Chargement..." }) =
     });
 
     return (
-        <View style={styles.container}>
+        <View style={[styles.container, { backgroundColor: colors.background }]}>
             <Animated.View style={[styles.spinnerContainer, { transform: [{ rotate: spin }] }]}>
                 <PokeballIcon size={60} color={colors.primary} />
             </Animated.View>
-            <Text style={styles.text}>{message}</Text>
+            <Text style={[styles.text, { color: colors.text }]}>{message}</Text>
         </View>
     );
 };

@@ -1,7 +1,8 @@
-import React, { useEffect, useRef } from "react";
+import React, { useEffect } from "react";
 import { Animated, Text, View } from "react-native";
 import { useTheme } from "../../contexts/ThemeContext";
 import { styles } from "../../styles/ComponentsStyle/AnimatedStatBarStyle";
+import { useStatBarAnimations, animateStatBar, resetStatBarAnimation, createStatBarWidthInterpolation } from "../../utils/animation";
 interface Props {
     statName: string;
     statValue: number;
@@ -12,30 +13,15 @@ interface Props {
 
 export const AnimatedStatBar: React.FC<Props> = ({ statName, statValue, backgroundColor, animated, index }) => {
     const { colors } = useTheme();
-    const widthAnim = useRef(new Animated.Value(0)).current;
-    const opacityAnim = useRef(new Animated.Value(0)).current;
+    const { widthAnim, opacityAnim } = useStatBarAnimations();
 
     useEffect(() => {
         if (animated) {
-            Animated.parallel([
-                Animated.timing(opacityAnim, {
-                    toValue: 1,
-                    duration: 300,
-                    delay: index * 100,
-                    useNativeDriver: true,
-                }),
-                Animated.timing(widthAnim, {
-                    toValue: Math.min((statValue / 150) * 100, 100),
-                    duration: 800,
-                    delay: index * 100,
-                    useNativeDriver: false,
-                }),
-            ]).start();
+            animateStatBar(widthAnim, opacityAnim, statValue, index);
         } else {
-            widthAnim.setValue(0);
-            opacityAnim.setValue(0);
+            resetStatBarAnimation(widthAnim, opacityAnim);
         }
-    }, [animated, statValue, index]);
+    }, [animated, statValue, index, widthAnim, opacityAnim]);
 
     return (
         <Animated.View style={[styles.statRow, { opacity: opacityAnim }]}>
@@ -47,11 +33,7 @@ export const AnimatedStatBar: React.FC<Props> = ({ statName, statValue, backgrou
                     style={[
                         styles.statBar,
                         {
-                            width: widthAnim.interpolate({
-                                inputRange: [0, 100],
-                                outputRange: ["0%", "100%"],
-                                extrapolate: "clamp",
-                            }),
+                            width: createStatBarWidthInterpolation(widthAnim),
                             backgroundColor,
                         },
                     ]}

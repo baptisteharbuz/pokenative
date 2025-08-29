@@ -50,9 +50,4 @@ export class ImageApiService {
     static get2DImageUrl(pokemonId: number): string {
         return `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/${pokemonId}.png`;
     }
-
-    // Récupérer l'URL de l'image 2D shiny depuis PokeAPI
-    static get2DShinyImageUrl(pokemonId: number): string {
-        return `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/shiny/${pokemonId}.png`;
-    }
 }
